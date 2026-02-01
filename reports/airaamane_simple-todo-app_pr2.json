@@ -1,0 +1,346 @@
+{
+  "pullRequest": {
+    "owner": "airaamane",
+    "repo": "simple-todo-app",
+    "number": 2
+  },
+  "fileReviews": [
+    {
+      "file": "src/todo.ts",
+      "codeQuality": {
+        "file": "src/todo.ts",
+        "issues": [
+          {
+            "line": 90,
+            "severity": "critical",
+            "category": "security",
+            "description": "SQL injection vulnerability: user input is directly interpolated into LIKE query without parameterization",
+            "suggestion": "Use parameterized queries: const query = 'SELECT * FROM todos WHERE title LIKE $1 OR description LIKE $2'; await db.query(query, [`%${keyword}%`, `%${keyword}%`]);"
+          },
+          {
+            "line": 101,
+            "severity": "critical",
+            "category": "security",
+            "description": "SQL injection vulnerability: completed parameter is directly concatenated into query without validation or parameterization",
+            "suggestion": "Use parameterized query: const sql = 'SELECT * FROM todos WHERE completed = $1'; await db.query(sql, [completed]);"
+          },
+          {
+            "line": 112,
+            "severity": "critical",
+            "category": "security",
+            "description": "SQL injection vulnerability: userId is directly interpolated into JOIN query using template literal",
+            "suggestion": "Use parameterized query: const query = 'SELECT t.* FROM todos t JOIN user_todos ut ON t.id = ut.todo_id WHERE ut.user_id = $1'; await db.query(query, [userId]);"
+          },
+          {
+            "line": 120,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Incomplete function implementation: generateId() function is missing closing brace",
+            "suggestion": "Complete the function with proper closing: return `todo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`; }"
+          },
+          {
+            "line": 40,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Repetitive string replacement pattern could be simplified using a map-based approach",
+            "suggestion": "Use object mapping: const escapeMap: Record<string, string> = {'<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#039;'}; return input.replace(/[<>\"']/g, char => escapeMap[char]);"
+          },
+          {
+            "line": 24,
+            "severity": "low",
+            "category": "maintainability",
+            "description": "Multiple if statements in validation could be extracted into named predicates for better readability",
+            "suggestion": "Extract validation logic: const hasValidTitle = (title: string) => title?.trim().length > 0; const isTitleWithinLimit = (title: string) => title.length <= 200;"
+          }
+        ],
+        "overallScore": 45,
+        "summary": "Found 3 critical SQL injection vulnerabilities and 1 high-severity bug. The code demonstrates good security practices in some areas (XSS prevention, input validation) but is severely compromised by unsafe database query construction in search functions. These must be addressed immediately."
+      },
+      "testCoverage": {
+        "file": "src/todo.ts",
+        "hasTests": true,
+        "testFiles": ["src/todo.test.ts"],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "searchTodos (lines 88-92)",
+            "priority": "critical",
+            "reasoning": "SQL injection vulnerability present - security testing is essential to validate fix",
+            "suggestedTest": "describe('searchTodos', () => { it('should safely handle malicious SQL injection attempts', async () => { const maliciousInput = \"'; DROP TABLE todos; --\"; await expect(searchTodos(maliciousInput)).rejects.toThrow(); }); it('should return matching todos for valid keyword', async () => { const results = await searchTodos('groceries'); expect(Array.isArray(results)).toBe(true); }); });"
+          },
+          {
+            "type": "function",
+            "location": "searchTodosByStatus (lines 98-103)",
+            "priority": "critical",
+            "reasoning": "SQL injection vulnerability - missing input validation and security tests",
+            "suggestedTest": "describe('searchTodosByStatus', () => { it('should reject non-boolean SQL injection attempts', async () => { await expect(searchTodosByStatus('1 OR 1=1')).rejects.toThrow(); }); it('should handle valid boolean values', async () => { const results = await searchTodosByStatus('true'); expect(Array.isArray(results)).toBe(true); }); });"
+          },
+          {
+            "type": "function",
+            "location": "getTodosByUser (lines 109-114)",
+            "priority": "critical",
+            "reasoning": "SQL injection through userId parameter - needs comprehensive security testing",
+            "suggestedTest": "describe('getTodosByUser', () => { it('should safely handle SQL injection in userId', async () => { await expect(getTodosByUser(\"' OR '1'='1\")).rejects.toThrow(); }); it('should return user todos for valid userId', async () => { const results = await getTodosByUser('user123'); expect(Array.isArray(results)).toBe(true); }); });"
+          },
+          {
+            "type": "function",
+            "location": "createTodo (lines 48-66)",
+            "priority": "high",
+            "reasoning": "Core business logic for creating todos - missing integration tests",
+            "suggestedTest": "describe('createTodo', () => { it('should create todo with valid input', async () => { const input = { title: 'Buy groceries', description: 'Milk and eggs' }; const todo = await createTodo(input); expect(todo.title).toBe('Buy groceries'); expect(todo.completed).toBe(false); expect(todo.id).toBeDefined(); }); it('should throw error for invalid input', async () => { const input = { title: '', description: 'test' }; await expect(createTodo(input)).rejects.toThrow('Invalid todo input'); }); });"
+          },
+          {
+            "type": "function",
+            "location": "getAllTodos (lines 71-75)",
+            "priority": "high",
+            "reasoning": "Data retrieval function without tests - should verify ordering and structure",
+            "suggestedTest": "describe('getAllTodos', () => { it('should return all todos ordered by created date', async () => { const todos = await getAllTodos(); expect(Array.isArray(todos)).toBe(true); }); });"
+          },
+          {
+            "type": "edge-case",
+            "location": "getTodoById - null handling (lines 80-86)",
+            "priority": "medium",
+            "reasoning": "Edge case for non-existent todo ID not tested",
+            "suggestedTest": "describe('getTodoById edge cases', () => { it('should return null for non-existent ID', async () => { const todo = await getTodoById('nonexistent'); expect(todo).toBeNull(); }); });"
+          },
+          {
+            "type": "function",
+            "location": "updateTodoStatus (lines 91-95)",
+            "priority": "medium",
+            "reasoning": "State mutation function without tests",
+            "suggestedTest": "describe('updateTodoStatus', () => { it('should update todo completed status', async () => { await updateTodoStatus('todo123', true); // Add assertion to verify update }); });"
+          },
+          {
+            "type": "function",
+            "location": "deleteTodo (lines 100-103)",
+            "priority": "medium",
+            "reasoning": "Deletion function without tests",
+            "suggestedTest": "describe('deleteTodo', () => { it('should delete todo by ID', async () => { await deleteTodo('todo123'); // Add assertion to verify deletion }); });"
+          }
+        ],
+        "coverageEstimate": 35,
+        "summary": "Test file exists with 6 test cases covering validateTodoInput and sanitizeInput functions. Critical security vulnerabilities in searchTodos, searchTodosByStatus, and getTodosByUser are completely untested. Missing integration tests for CRUD operations. Estimated 35% coverage - only 2 of 11 functions have any tests."
+      },
+      "refactorings": {
+        "file": "src/todo.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "Multiple database query functions",
+            "impact": "high",
+            "description": "Extract common parameterized query pattern into reusable helper function",
+            "before": "const query = 'SELECT * FROM todos WHERE id = $1';\nconst rows = await db.query(query, [id]);\nif (rows.length === 0) {\n  return null;\n}\nreturn rows[0] as Todo;",
+            "after": "const executeQuery = async <T>(sql: string, params: any[]): Promise<T[]> => {\n  return await db.query(sql, params) as T[];\n};\n\nconst rows = await executeQuery<Todo>('SELECT * FROM todos WHERE id = $1', [id]);\nreturn rows.length > 0 ? rows[0] : null;",
+            "benefits": "Reduces code duplication across 8 functions, centralizes database access for easier logging/monitoring, simplifies testing with single mock point"
+          },
+          {
+            "type": "modernize",
+            "location": "sanitizeInput function (lines 40-45)",
+            "impact": "medium",
+            "description": "Replace chained string replacements with map-based approach",
+            "before": "return input\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;')\n  .replace(/'/g, '&#039;');",
+            "after": "const escapeMap: Record<string, string> = {\n  '<': '&lt;',\n  '>': '&gt;',\n  '\"': '&quot;',\n  \"'\": '&#039;'\n};\nreturn input.replace(/[<>\"']/g, char => escapeMap[char]);",
+            "benefits": "More maintainable, easier to extend with additional characters, single-pass replacement is more efficient, clearer intent"
+          },
+          {
+            "type": "simplify",
+            "location": "validateTodoInput function (lines 24-35)",
+            "impact": "medium",
+            "description": "Extract validation predicates into named functions with guard clauses",
+            "before": "if (!input.title || input.title.trim().length === 0) {\n  return false;\n}\nif (input.title.length > 200) {\n  return false;\n}\nif (input.description && input.description.length > 1000) {\n  return false;\n}\nreturn true;",
+            "after": "const hasValidTitle = (title: string) => title?.trim().length > 0;\nconst isTitleWithinLimit = (title: string) => title.length <= 200;\nconst isDescriptionValid = (desc: string) => !desc || desc.length <= 1000;\n\nif (!hasValidTitle(input.title)) return false;\nif (!isTitleWithinLimit(input.title)) return false;\nif (!isDescriptionValid(input.description)) return false;\nreturn true;",
+            "benefits": "Named predicates are reusable, easier to test in isolation, improves readability, makes validation logic self-documenting"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Error handling across all async functions",
+            "impact": "low",
+            "description": "Implement consistent error handling pattern with custom error types",
+            "before": "export async function createTodo(input: CreateTodoInput): Promise<Todo> {\n  if (!validateTodoInput(input)) {\n    throw new Error('Invalid todo input');\n  }\n  // ...\n}",
+            "after": "class TodoValidationError extends Error {\n  constructor(message: string) {\n    super(message);\n    this.name = 'TodoValidationError';\n  }\n}\n\nexport async function createTodo(input: CreateTodoInput): Promise<Todo> {\n  if (!validateTodoInput(input)) {\n    throw new TodoValidationError('Invalid todo input');\n  }\n  // ...\n}",
+            "benefits": "Enables type-safe error handling, allows different error handling strategies for validation vs database errors, better debugging"
+          }
+        ],
+        "summary": "Found 4 refactoring opportunities: 1 high-impact function extraction for database queries, 2 medium-impact modernizations for validation and sanitization, and 1 pattern improvement for error handling. Code is functional but would benefit significantly from reduced duplication and clearer structure."
+      }
+    },
+    {
+      "file": "src/database.ts",
+      "codeQuality": {
+        "file": "src/database.ts",
+        "issues": [
+          {
+            "line": 11,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Mock database implementation always returns empty array - should be more realistic for testing",
+            "suggestion": "Implement proper mock with in-memory storage: private data = new Map<string, any[]>(); Add methods to simulate actual database behavior for better integration testing"
+          },
+          {
+            "line": 6,
+            "severity": "low",
+            "category": "best-practice",
+            "description": "Missing JSDoc documentation for Database interface methods",
+            "suggestion": "Add documentation: /** * Execute a SQL query with optional parameters * @param sql - The SQL query string * @param params - Optional query parameters * @returns Promise resolving to query results */"
+          }
+        ],
+        "overallScore": 75,
+        "summary": "Simple database interface with mock implementation. Well-structured but lacks realistic mock behavior for testing. No security issues found as this is an interface definition."
+      },
+      "testCoverage": {
+        "file": "src/database.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "class",
+            "location": "MockDatabase implementation (lines 8-15)",
+            "priority": "low",
+            "reasoning": "Mock implementation used for testing - should have its own tests to ensure it behaves correctly",
+            "suggestedTest": "describe('MockDatabase', () => { it('should implement Database interface', () => { const db = new MockDatabase(); expect(db.query).toBeDefined(); }); it('should return empty array by default', async () => { const db = new MockDatabase(); const result = await db.query('SELECT * FROM test'); expect(result).toEqual([]); }); });"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "No test file found for database interface. Mock implementation is untested but low priority since it's a simple stub. Consider adding tests if mock behavior becomes more complex."
+      },
+      "refactorings": {
+        "file": "src/database.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "MockDatabase class (lines 8-15)",
+            "impact": "medium",
+            "description": "Enhance mock database to support in-memory storage for better integration testing",
+            "before": "class MockDatabase implements Database {\n  private data: Map<string, any[]> = new Map();\n  async query(sql: string, params: any[] = []): Promise<any[]> {\n    return [];\n  }\n}",
+            "after": "class MockDatabase implements Database {\n  private tables: Map<string, any[]> = new Map();\n\n  async query(sql: string, params: any[] = []): Promise<any[]> {\n    // Parse basic INSERT/SELECT/UPDATE/DELETE\n    const operation = sql.trim().split(' ')[0].toUpperCase();\n    // Implement basic operations for realistic testing\n    return this.executeOperation(operation, sql, params);\n  }\n\n  private executeOperation(op: string, sql: string, params: any[]): any[] {\n    // Basic implementation for common operations\n    return [];\n  }\n}",
+            "benefits": "Enables more realistic integration testing without requiring actual database, supports testing CRUD operations, easier to verify database interactions"
+          }
+        ],
+        "summary": "Simple, clean interface design. One opportunity to enhance mock implementation for better testing support. Current structure is minimal but sufficient for demonstration purposes."
+      }
+    },
+    {
+      "file": "src/todo.test.ts",
+      "codeQuality": {
+        "file": "src/todo.test.ts",
+        "issues": [
+          {
+            "line": 1,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Missing tests for critical security vulnerabilities in searchTodos, searchTodosByStatus, and getTodosByUser",
+            "suggestion": "Add comprehensive security test suite covering SQL injection attempts for all vulnerable functions"
+          },
+          {
+            "line": 1,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "No integration tests for database operations - only unit tests for validation functions",
+            "suggestion": "Add integration tests that mock database and verify CRUD operations: describe('Integration Tests', () => { /* test actual database interactions */ });"
+          }
+        ],
+        "overallScore": 60,
+        "summary": "Good test coverage for validation and sanitization functions with multiple edge cases. Missing critical security tests for SQL injection vulnerabilities and integration tests for database operations. Test quality is good but coverage is incomplete."
+      },
+      "testCoverage": {
+        "file": "src/todo.test.ts",
+        "hasTests": true,
+        "testFiles": ["src/todo.test.ts"],
+        "untestedPaths": [],
+        "coverageEstimate": 100,
+        "summary": "This is the test file itself, so coverage analysis focuses on what it tests rather than whether it's tested. Currently covers 2 of 11 functions from src/todo.ts. See src/todo.ts analysis for gaps."
+      },
+      "refactorings": {
+        "file": "src/todo.test.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "Test data creation in multiple tests",
+            "impact": "medium",
+            "description": "Extract test data factory functions to reduce duplication",
+            "before": "const input: CreateTodoInput = {\n  title: 'Buy groceries',\n  description: 'Milk, eggs, bread'\n};",
+            "after": "const createValidTodoInput = (overrides?: Partial<CreateTodoInput>): CreateTodoInput => ({\n  title: 'Buy groceries',\n  description: 'Milk, eggs, bread',\n  ...overrides\n});\n\nconst input = createValidTodoInput();",
+            "benefits": "Reduces duplication, makes it easy to create variations for different test cases, centralizes test data management"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Entire test file structure",
+            "impact": "low",
+            "description": "Add setup/teardown for database mocking when integration tests are added",
+            "before": "describe('Todo List', () => {\n  describe('validateTodoInput', () => {\n    // tests\n  });\n});",
+            "after": "describe('Todo List', () => {\n  let mockDb: jest.Mocked<Database>;\n\n  beforeEach(() => {\n    mockDb = createMockDatabase();\n  });\n\n  describe('validateTodoInput', () => {\n    // tests\n  });\n});",
+            "benefits": "Prepares structure for integration tests, ensures clean test isolation, makes future test additions easier"
+          }
+        ],
+        "summary": "Well-structured test file with clear organization. Opportunities to add test utilities and prepare for integration testing. Current tests are clean and focused."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 3,
+    "overallScore": 60,
+    "criticalIssues": 3,
+    "highPriorityTests": 5,
+    "refactoringOpportunities": 2
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Security",
+      "description": "Fix SQL injection vulnerability in searchTodos() function - user input is directly interpolated into LIKE query",
+      "files": ["src/todo.ts"]
+    },
+    {
+      "priority": "critical",
+      "category": "Security",
+      "description": "Fix SQL injection vulnerability in searchTodosByStatus() - completed parameter is concatenated without validation",
+      "files": ["src/todo.ts"]
+    },
+    {
+      "priority": "critical",
+      "category": "Security",
+      "description": "Fix SQL injection vulnerability in getTodosByUser() - userId is interpolated into JOIN query",
+      "files": ["src/todo.ts"]
+    },
+    {
+      "priority": "high",
+      "category": "Testing",
+      "description": "Add security tests for SQL injection attempts in searchTodos, searchTodosByStatus, and getTodosByUser functions",
+      "files": ["src/todo.test.ts"]
+    },
+    {
+      "priority": "high",
+      "category": "Code Quality",
+      "description": "Complete generateId() function implementation - missing closing brace causes syntax error",
+      "files": ["src/todo.ts"]
+    },
+    {
+      "priority": "high",
+      "category": "Testing",
+      "description": "Add integration tests for CRUD operations: createTodo, getAllTodos, getTodoById, updateTodoStatus, deleteTodo",
+      "files": ["src/todo.test.ts"]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Structure",
+      "description": "Extract common database query pattern into reusable helper function to reduce duplication across 8 functions",
+      "files": ["src/todo.ts"]
+    },
+    {
+      "priority": "medium",
+      "category": "Maintainability",
+      "description": "Modernize sanitizeInput() function using map-based approach for better maintainability",
+      "files": ["src/todo.ts"]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-01-31T18:45:00Z",
+    "duration": 12500,
+    "agentVersions": {
+      "orchestrator": "1.0.0",
+      "code-quality-analyzer": "1.0.0",
+      "test-coverage-analyzer": "1.0.0",
+      "refactoring-suggester": "1.0.0"
+    }
+  }
+}

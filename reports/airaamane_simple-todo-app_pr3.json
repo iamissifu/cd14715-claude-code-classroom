@@ -1,0 +1,429 @@
+{
+  "pullRequest": {
+    "owner": "airaamane",
+    "repo": "simple-todo-app",
+    "number": 3
+  },
+  "fileReviews": [
+    {
+      "file": "src/premium.ts",
+      "codeQuality": {
+        "file": "src/premium.ts",
+        "issues": [
+          {
+            "line": 20,
+            "severity": "critical",
+            "category": "security",
+            "description": "Sensitive payment card data (cardNumber, CVV) stored in plain text without encryption",
+            "suggestion": "Never store or log full card numbers or CVV. Use tokenization via payment gateway (Stripe, PayPal). Only store last 4 digits and use PCI-compliant payment processor."
+          },
+          {
+            "line": 113,
+            "severity": "critical",
+            "category": "security",
+            "description": "Card number stored in database even if only last 4 digits - potential PCI DSS compliance violation",
+            "suggestion": "Use payment gateway tokens instead of storing any card data. Implement: const token = await paymentGateway.createToken(payment); await db.query(query, [token, amount, 'completed']);"
+          },
+          {
+            "line": 60,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Card validation only checks format, not using Luhn algorithm for card number validation",
+            "suggestion": "Implement Luhn algorithm: function isValidCardNumber(num: string): boolean { let sum = 0; let isEven = false; for (let i = num.length - 1; i >= 0; i--) { let digit = parseInt(num[i]); if (isEven) digit *= 2; if (digit > 9) digit -= 9; sum += digit; isEven = !isEven; } return sum % 10 === 0; }"
+          },
+          {
+            "line": 78,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Date comparison uses current date without timezone consideration, could cause false expiry",
+            "suggestion": "Use UTC for date comparisons: const now = new Date(); now.setHours(0, 0, 0, 0); const expiry = new Date(2000 + parseInt(year), parseInt(month), 0); expiry.setHours(0, 0, 0, 0); if (expiry < now) return false;"
+          },
+          {
+            "line": 91,
+            "severity": "high",
+            "category": "maintainability",
+            "description": "Magic numbers for pricing embedded in code - should be in configuration",
+            "suggestion": "Move to config: const PRICING_CONFIG = { premium: { basePrice: 9.99, features: [...] }, enterprise: { basePrice: 49.99, features: [...] } }; Export from config file and import."
+          },
+          {
+            "line": 95,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "TAX_RATE hardcoded - tax rates vary by jurisdiction and should be calculated based on user location",
+            "suggestion": "Implement tax calculation service: const taxRate = await getTaxRate(userLocation); const tax = basePrice * taxRate;"
+          },
+          {
+            "line": 117,
+            "severity": "medium",
+            "category": "security",
+            "description": "Payment errors logged with console.error could leak sensitive information in production logs",
+            "suggestion": "Use structured logging with sanitization: logger.error('Payment failed', { userId, amount, error: sanitizeError(error) }); Never log payment details."
+          },
+          {
+            "line": 35,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "No transaction wrapping - if payment succeeds but subscription upgrade fails, user is charged without benefits",
+            "suggestion": "Wrap in database transaction: const transaction = await db.beginTransaction(); try { await chargeCard(...); await upgradeUserSubscription(...); await transaction.commit(); } catch (e) { await transaction.rollback(); throw e; }"
+          },
+          {
+            "line": 127,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Feature lists duplicated in code - should be centralized configuration",
+            "suggestion": "Create feature config: const TIER_FEATURES = { premium: ['unlimited_todos', 'priority_support', 'custom_themes'], enterprise: ['unlimited_todos', 'priority_support', 'custom_themes', 'api_access', 'team_collaboration'] }; const features = TIER_FEATURES[tier];"
+          },
+          {
+            "line": 150,
+            "severity": "low",
+            "category": "performance",
+            "description": "Subscription validation requires database query on every feature check - should cache subscription data",
+            "suggestion": "Implement caching: const cached = await cache.get(`sub:${userId}`); if (cached) return cached.features.includes(feature); const sub = await fetchSubscription(userId); await cache.set(`sub:${userId}`, sub, 3600);"
+          }
+        ],
+        "overallScore": 35,
+        "summary": "Critical security vulnerabilities found: sensitive payment data handling without encryption, potential PCI DSS violations. Missing transaction safety, hardcoded business logic, and no test coverage for critical payment processing. This code is NOT production-ready and requires immediate security review."
+      },
+      "testCoverage": {
+        "file": "src/premium.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "processPremiumPayment (lines 25-50)",
+            "priority": "critical",
+            "reasoning": "Core payment processing logic handling real money - absolutely requires comprehensive testing including error scenarios",
+            "suggestedTest": "describe('processPremiumPayment', () => { it('should process valid premium payment', async () => { const payment = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '123', amount: 10.86 }; const result = await processPremiumPayment('user123', payment, 'premium'); expect(result).toBe(true); }); it('should reject invalid payment details', async () => { const payment = { cardNumber: '1234', expiryDate: 'invalid', cvv: '1', amount: 10 }; await expect(processPremiumPayment('user123', payment, 'premium')).rejects.toThrow('Invalid payment details'); }); it('should reject insufficient payment amount', async () => { const payment = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '123', amount: 5.00 }; await expect(processPremiumPayment('user123', payment, 'premium')).rejects.toThrow('Insufficient payment amount'); }); it('should handle payment gateway failure', async () => { // Mock chargeCard to return false const result = await processPremiumPayment('user123', validPayment, 'premium'); expect(result).toBe(false); }); });"
+          },
+          {
+            "type": "function",
+            "location": "validatePaymentDetails (lines 56-85)",
+            "priority": "critical",
+            "reasoning": "Payment validation prevents fraud - needs extensive edge case testing",
+            "suggestedTest": "describe('validatePaymentDetails', () => { it('should accept valid card details', () => { const payment = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '123', amount: 10 }; expect(validatePaymentDetails(payment)).toBe(true); }); it('should reject card number not 16 digits', () => { const payment = { cardNumber: '123', expiryDate: '12/25', cvv: '123', amount: 10 }; expect(validatePaymentDetails(payment)).toBe(false); }); it('should reject invalid CVV length', () => { const payment = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '12', amount: 10 }; expect(validatePaymentDetails(payment)).toBe(false); }); it('should accept both 3 and 4 digit CVV', () => { const payment3 = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '123', amount: 10 }; const payment4 = { cardNumber: '378282246310005', expiryDate: '12/25', cvv: '1234', amount: 10 }; expect(validatePaymentDetails(payment3)).toBe(true); expect(validatePaymentDetails(payment4)).toBe(true); }); it('should reject invalid expiry date format', () => { const payment = { cardNumber: '4532015112830366', expiryDate: '13/25', cvv: '123', amount: 10 }; expect(validatePaymentDetails(payment)).toBe(false); }); it('should reject expired card', () => { const payment = { cardNumber: '4532015112830366', expiryDate: '01/20', cvv: '123', amount: 10 }; expect(validatePaymentDetails(payment)).toBe(false); }); });"
+          },
+          {
+            "type": "function",
+            "location": "calculateSubscriptionPrice (lines 91-104)",
+            "priority": "critical",
+            "reasoning": "Pricing calculation errors directly impact revenue - must verify exact amounts",
+            "suggestedTest": "describe('calculateSubscriptionPrice', () => { it('should calculate premium price correctly', () => { const price = calculateSubscriptionPrice('premium'); expect(price).toBeCloseTo(10.8589, 2); // 9.99 + 8% tax + 2.9% fee }); it('should calculate enterprise price correctly', () => { const price = calculateSubscriptionPrice('enterprise'); expect(price).toBeCloseTo(54.3889, 2); // 49.99 + 8% tax + 2.9% fee }); it('should include tax and processing fee', () => { const premiumPrice = calculateSubscriptionPrice('premium'); const expectedTax = 9.99 * 0.08; const expectedFee = 9.99 * 0.029; const expectedTotal = 9.99 + expectedTax + expectedFee; expect(premiumPrice).toBeCloseTo(expectedTotal, 4); }); });"
+          },
+          {
+            "type": "function",
+            "location": "chargeCard (lines 110-122)",
+            "priority": "critical",
+            "reasoning": "Payment processing function - needs mock testing and error handling validation",
+            "suggestedTest": "describe('chargeCard', () => { it('should return true on successful charge', async () => { const payment = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '123', amount: 10.86 }; const result = await chargeCard(payment, 10.86); expect(result).toBe(true); }); it('should return false on database error', async () => { // Mock db.query to throw error const payment = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '123', amount: 10.86 }; jest.spyOn(db, 'query').mockRejectedValue(new Error('DB Error')); const result = await chargeCard(payment, 10.86); expect(result).toBe(false); }); it('should store only last 4 digits', async () => { const payment = { cardNumber: '4532015112830366', expiryDate: '12/25', cvv: '123', amount: 10.86 }; const querySpy = jest.spyOn(db, 'query'); await chargeCard(payment, 10.86); expect(querySpy).toHaveBeenCalledWith(expect.any(String), ['0366', 10.86, 'completed']); }); });"
+          },
+          {
+            "type": "function",
+            "location": "upgradeUserSubscription (lines 128-139)",
+            "priority": "high",
+            "reasoning": "Subscription upgrade must work correctly or users lose access to paid features",
+            "suggestedTest": "describe('upgradeUserSubscription', () => { it('should upgrade user to premium with correct features', async () => { await upgradeUserSubscription('user123', 'premium'); const querySpy = jest.spyOn(db, 'query'); expect(querySpy).toHaveBeenCalledWith(expect.any(String), expect.arrayContaining(['user123', 'premium'])); }); it('should upgrade user to enterprise with all features', async () => { await upgradeUserSubscription('user456', 'enterprise'); // Verify enterprise features include api_access and team_collaboration }); it('should set valid_until to one year from now', async () => { const beforeUpgrade = new Date(); await upgradeUserSubscription('user789', 'premium'); const oneYearLater = new Date(); oneYearLater.setFullYear(oneYearLater.getFullYear() + 1); // Verify valid_until is approximately one year from now }); });"
+          },
+          {
+            "type": "function",
+            "location": "hasFeatureAccess (lines 145-164)",
+            "priority": "high",
+            "reasoning": "Feature access control - critical for enforcing premium features and preventing unauthorized access",
+            "suggestedTest": "describe('hasFeatureAccess', () => { it('should return true for valid subscription with feature', async () => { const result = await hasFeatureAccess('user123', 'unlimited_todos'); expect(result).toBe(true); }); it('should return false for user without subscription', async () => { jest.spyOn(db, 'query').mockResolvedValue([]); const result = await hasFeatureAccess('newuser', 'unlimited_todos'); expect(result).toBe(false); }); it('should return false for expired subscription', async () => { const expiredDate = new Date(); expiredDate.setFullYear(expiredDate.getFullYear() - 1); jest.spyOn(db, 'query').mockResolvedValue([{ features: JSON.stringify(['unlimited_todos']), valid_until: expiredDate }]); const result = await hasFeatureAccess('user123', 'unlimited_todos'); expect(result).toBe(false); }); it('should return false for feature not in subscription', async () => { const futureDate = new Date(); futureDate.setFullYear(futureDate.getFullYear() + 1); jest.spyOn(db, 'query').mockResolvedValue([{ features: JSON.stringify(['custom_themes']), valid_until: futureDate }]); const result = await hasFeatureAccess('user123', 'api_access'); expect(result).toBe(false); }); });"
+          },
+          {
+            "type": "function",
+            "location": "getUserSubscription (lines 170-185)",
+            "priority": "high",
+            "reasoning": "Subscription retrieval used throughout app - needs tests for data parsing and edge cases",
+            "suggestedTest": "describe('getUserSubscription', () => { it('should return subscription for valid user', async () => { const mockSub = { user_id: 'user123', tier: 'premium', valid_until: new Date('2027-01-01'), features: JSON.stringify(['unlimited_todos']) }; jest.spyOn(db, 'query').mockResolvedValue([mockSub]); const result = await getUserSubscription('user123'); expect(result).toEqual({ userId: 'user123', tier: 'premium', validUntil: expect.any(Date), features: ['unlimited_todos'] }); }); it('should return null for user without subscription', async () => { jest.spyOn(db, 'query').mockResolvedValue([]); const result = await getUserSubscription('newuser'); expect(result).toBeNull(); }); it('should parse JSON features correctly', async () => { const mockSub = { user_id: 'user456', tier: 'enterprise', valid_until: new Date('2027-01-01'), features: JSON.stringify(['unlimited_todos', 'api_access', 'team_collaboration']) }; jest.spyOn(db, 'query').mockResolvedValue([mockSub]); const result = await getUserSubscription('user456'); expect(result?.features).toEqual(['unlimited_todos', 'api_access', 'team_collaboration']); }); });"
+          },
+          {
+            "type": "edge-case",
+            "location": "processPremiumPayment - race conditions",
+            "priority": "high",
+            "reasoning": "Concurrent payment attempts could lead to double charging or subscription issues",
+            "suggestedTest": "describe('processPremiumPayment race conditions', () => { it('should handle concurrent payment attempts', async () => { const payment = validPayment; const promise1 = processPremiumPayment('user123', payment, 'premium'); const promise2 = processPremiumPayment('user123', payment, 'premium'); const results = await Promise.allSettled([promise1, promise2]); // Verify only one succeeds or proper locking mechanism }); });"
+          },
+          {
+            "type": "edge-case",
+            "location": "Payment amount precision",
+            "priority": "medium",
+            "reasoning": "Floating point arithmetic errors in pricing could cause payment mismatches",
+            "suggestedTest": "describe('Payment precision edge cases', () => { it('should handle decimal precision correctly', () => { const price = calculateSubscriptionPrice('premium'); const rounded = Math.round(price * 100) / 100; expect(price).toBeCloseTo(rounded, 2); }); });"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "CRITICAL: No test file exists for premium.ts containing payment processing logic. This is a severe gap - payment systems require 90%+ test coverage including unit tests, integration tests, and edge case testing. All 7 functions are completely untested, including critical payment processing, card validation, and pricing calculations."
+      },
+      "refactorings": {
+        "file": "src/premium.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "Multiple functions handling pricing and features",
+            "impact": "high",
+            "description": "Extract subscription configuration into centralized config module",
+            "before": "const PRICING = {\n  premium: 9.99,\n  enterprise: 49.99\n};\n\nconst features = tier === 'premium'\n  ? ['unlimited_todos', 'priority_support', 'custom_themes']\n  : ['unlimited_todos', 'priority_support', 'custom_themes', 'api_access', 'team_collaboration'];",
+            "after": "// config/subscription.ts\nexport const SUBSCRIPTION_TIERS = {\n  premium: {\n    basePrice: 9.99,\n    features: ['unlimited_todos', 'priority_support', 'custom_themes']\n  },\n  enterprise: {\n    basePrice: 49.99,\n    features: ['unlimited_todos', 'priority_support', 'custom_themes', 'api_access', 'team_collaboration']\n  }\n};\n\n// premium.ts\nconst config = SUBSCRIPTION_TIERS[tier];\nconst features = config.features;",
+            "benefits": "Centralizes business logic, makes pricing/features easy to update, eliminates duplication, enables feature flagging"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "processPremiumPayment and related functions",
+            "impact": "high",
+            "description": "Implement payment gateway abstraction layer for PCI compliance",
+            "before": "async function chargeCard(payment: PaymentDetails, amount: number): Promise<boolean> {\n  const query = 'INSERT INTO payments (card_last_four, amount, status) VALUES ($1, $2, $3)';\n  const lastFour = payment.cardNumber.slice(-4);\n  await db.query(query, [lastFour, amount, 'completed']);\n}",
+            "after": "interface PaymentGateway {\n  createToken(payment: PaymentDetails): Promise<string>;\n  charge(token: string, amount: number): Promise<PaymentResult>;\n}\n\nclass StripeGateway implements PaymentGateway {\n  async createToken(payment: PaymentDetails): Promise<string> {\n    return await stripe.tokens.create({ card: payment });\n  }\n  async charge(token: string, amount: number): Promise<PaymentResult> {\n    return await stripe.charges.create({ amount, source: token });\n  }\n}\n\nconst gateway = new StripeGateway();\nconst token = await gateway.createToken(payment);\nconst result = await gateway.charge(token, amount);",
+            "benefits": "PCI DSS compliance, never stores card data, enables multiple payment providers, proper error handling, testable with mocks"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "processPremiumPayment function",
+            "impact": "high",
+            "description": "Wrap payment operations in database transaction for atomicity",
+            "before": "const paymentSuccessful = await chargeCard(payment, amount);\nif (!paymentSuccessful) {\n  return false;\n}\nawait upgradeUserSubscription(userId, tier);\nreturn true;",
+            "after": "const transaction = await db.beginTransaction();\ntry {\n  const paymentResult = await chargeCard(payment, amount);\n  if (!paymentResult.success) {\n    await transaction.rollback();\n    return false;\n  }\n  await upgradeUserSubscription(userId, tier, transaction);\n  await transaction.commit();\n  return true;\n} catch (error) {\n  await transaction.rollback();\n  throw error;\n}",
+            "benefits": "Prevents partial state (charged but not upgraded), ensures data consistency, enables rollback on errors, follows ACID principles"
+          },
+          {
+            "type": "modernize",
+            "location": "validatePaymentDetails function",
+            "impact": "medium",
+            "description": "Replace manual validation with payment validation library",
+            "before": "if (cardNumber.length !== 16) {\n  return false;\n}\n// Manual regex and date parsing",
+            "after": "import { validateCardNumber, validateCVV, validateExpiry } from 'card-validator';\n\nif (!validateCardNumber(cardNumber).isValid) {\n  return false;\n}\nif (!validateCVV(cvv).isValid) {\n  return false;\n}\nif (!validateExpiry(expiryDate).isValid) {\n  return false;\n}",
+            "benefits": "Uses industry-standard validation including Luhn algorithm, handles edge cases, maintains validation rules, more reliable"
+          },
+          {
+            "type": "extract-function",
+            "location": "calculateSubscriptionPrice function",
+            "impact": "medium",
+            "description": "Extract tax calculation into separate service for jurisdiction-based rates",
+            "before": "const TAX_RATE = 0.08;\nconst tax = basePrice * TAX_RATE;",
+            "after": "class TaxCalculator {\n  async calculateTax(amount: number, userLocation: Location): Promise<number> {\n    const rate = await this.getTaxRate(userLocation);\n    return amount * rate;\n  }\n  \n  private async getTaxRate(location: Location): Promise<number> {\n    // Fetch tax rate from tax service API based on location\n    return await taxService.getRate(location);\n  }\n}\n\nconst taxCalc = new TaxCalculator();\nconst tax = await taxCalc.calculateTax(basePrice, userLocation);",
+            "benefits": "Accurate tax calculation per jurisdiction, complies with tax laws, maintainable, testable, supports international sales"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "hasFeatureAccess function",
+            "impact": "medium",
+            "description": "Implement caching layer for subscription lookups",
+            "before": "const query = 'SELECT features, valid_until FROM subscriptions WHERE user_id = $1';\nconst rows = await db.query(query, [userId]);",
+            "after": "async function hasFeatureAccess(userId: string, feature: string): Promise<boolean> {\n  const cacheKey = `subscription:${userId}`;\n  let subscription = await cache.get<Subscription>(cacheKey);\n  \n  if (!subscription) {\n    subscription = await getUserSubscription(userId);\n    if (subscription) {\n      await cache.set(cacheKey, subscription, 3600); // 1 hour TTL\n    }\n  }\n  \n  if (!subscription || subscription.validUntil < new Date()) {\n    return false;\n  }\n  \n  return subscription.features.includes(feature);\n}",
+            "benefits": "Reduces database load, improves response time, scales better, cache invalidation on subscription changes"
+          },
+          {
+            "type": "simplify",
+            "location": "validatePaymentDetails date parsing",
+            "impact": "low",
+            "description": "Simplify date validation logic with helper function",
+            "before": "const [month, year] = expiryDate.split('/');\nconst expiryDateObj = new Date(2000 + parseInt(year), parseInt(month) - 1);\nif (expiryDateObj < new Date()) {\n  return false;\n}",
+            "after": "function isCardExpired(expiryDate: string): boolean {\n  const [month, year] = expiryDate.split('/').map(Number);\n  const expiry = new Date(2000 + year, month, 0); // Last day of month\n  const now = new Date();\n  now.setHours(0, 0, 0, 0);\n  return expiry < now;\n}\n\nif (isCardExpired(expiryDate)) {\n  return false;\n}",
+            "benefits": "More readable, reusable, handles edge cases better, easier to test"
+          }
+        ],
+        "summary": "Critical refactoring needed: implement payment gateway abstraction for PCI compliance, add database transactions for payment atomicity, centralize subscription configuration, add caching layer. Current implementation is not production-ready due to security and data consistency concerns."
+      }
+    },
+    {
+      "file": "src/todo.ts",
+      "codeQuality": {
+        "file": "src/todo.ts",
+        "issues": [
+          {
+            "line": 101,
+            "severity": "medium",
+            "category": "bug-risk",
+            "description": "Incomplete function implementation: generateId() function is missing closing brace",
+            "suggestion": "Complete the function: return `todo_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`; }"
+          }
+        ],
+        "overallScore": 85,
+        "summary": "Good code quality with proper security practices. All SQL injection vulnerabilities from previous PR have been fixed. Only remaining issue is incomplete generateId() function. Code follows best practices for parameterized queries and input sanitization."
+      },
+      "testCoverage": {
+        "file": "src/todo.ts",
+        "hasTests": true,
+        "testFiles": ["src/todo.test.ts"],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "createTodo (lines 48-66)",
+            "priority": "high",
+            "reasoning": "Core business logic for creating todos - missing integration tests",
+            "suggestedTest": "describe('createTodo integration', () => { it('should create todo with sanitized input', async () => { const input = { title: 'Test<script>', description: 'Desc' }; const todo = await createTodo(input); expect(todo.title).toContain('&lt;script&gt;'); expect(todo.id).toBeDefined(); }); });"
+          },
+          {
+            "type": "function",
+            "location": "getAllTodos (lines 71-75)",
+            "priority": "medium",
+            "reasoning": "Data retrieval function without tests",
+            "suggestedTest": "describe('getAllTodos', () => { it('should return todos ordered by creation date', async () => { const todos = await getAllTodos(); expect(Array.isArray(todos)).toBe(true); }); });"
+          },
+          {
+            "type": "function",
+            "location": "getTodoById (lines 80-86)",
+            "priority": "medium",
+            "reasoning": "Lookup function needs edge case testing",
+            "suggestedTest": "describe('getTodoById', () => { it('should return null for non-existent ID', async () => { const todo = await getTodoById('fake'); expect(todo).toBeNull(); }); });"
+          }
+        ],
+        "coverageEstimate": 40,
+        "summary": "Test file exists with good coverage for validation functions. Missing integration tests for CRUD operations. Coverage improved from 35% to 40% but still needs work on database operation testing."
+      },
+      "refactorings": {
+        "file": "src/todo.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "Multiple database query patterns",
+            "impact": "medium",
+            "description": "Extract common query execution pattern into helper",
+            "before": "const query = 'SELECT * FROM todos WHERE id = $1';\nconst rows = await db.query(query, [id]);",
+            "after": "const executeQuery = async <T>(sql: string, params: any[]): Promise<T[]> => {\n  return await db.query(sql, params) as T[];\n};\nconst rows = await executeQuery<Todo>('SELECT * FROM todos WHERE id = $1', [id]);",
+            "benefits": "Reduces duplication, centralizes error handling, easier to add logging"
+          }
+        ],
+        "summary": "Code is clean and well-structured. One medium-impact refactoring opportunity to reduce duplication. Overall good quality."
+      }
+    },
+    {
+      "file": "src/database.ts",
+      "codeQuality": {
+        "file": "src/database.ts",
+        "issues": [],
+        "overallScore": 80,
+        "summary": "No changes from previous PR. Simple, clean interface design. Mock implementation is basic but sufficient for demonstration."
+      },
+      "testCoverage": {
+        "file": "src/database.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "class",
+            "location": "MockDatabase (lines 8-13)",
+            "priority": "low",
+            "reasoning": "Mock implementation - testing is low priority",
+            "suggestedTest": "describe('MockDatabase', () => { it('should return empty array', async () => { const db = new MockDatabase(); const result = await db.query('SELECT'); expect(result).toEqual([]); }); });"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "No test file found. Low priority for mock implementation."
+      },
+      "refactorings": {
+        "file": "src/database.ts",
+        "suggestions": [],
+        "summary": "No refactoring needed. Interface is simple and clean."
+      }
+    },
+    {
+      "file": "src/todo.test.ts",
+      "codeQuality": {
+        "file": "src/todo.test.ts",
+        "issues": [
+          {
+            "line": 1,
+            "severity": "high",
+            "category": "maintainability",
+            "description": "No tests for premium.ts payment processing - critical business logic completely untested",
+            "suggestion": "Create src/premium.test.ts with comprehensive test coverage for all payment functions, pricing calculations, and subscription management"
+          }
+        ],
+        "overallScore": 65,
+        "summary": "Good test quality for todo validation. Major gap: no tests for new premium payment features added in this PR. Test structure is clean but coverage is incomplete."
+      },
+      "testCoverage": {
+        "file": "src/todo.test.ts",
+        "hasTests": true,
+        "testFiles": ["src/todo.test.ts"],
+        "untestedPaths": [],
+        "coverageEstimate": 100,
+        "summary": "This is the test file itself. Tests validateTodoInput and sanitizeInput well. Does not test premium.ts features."
+      },
+      "refactorings": {
+        "file": "src/todo.test.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "Entire test file",
+            "impact": "high",
+            "description": "Add test file for premium.ts payment processing",
+            "before": "// No tests for premium features",
+            "after": "// Create src/premium.test.ts\nimport { processPremiumPayment, validatePaymentDetails, calculateSubscriptionPrice } from './premium';\n\ndescribe('Premium Payment Processing', () => {\n  describe('processPremiumPayment', () => {\n    // Comprehensive payment tests\n  });\n});",
+            "benefits": "Tests critical payment logic, prevents revenue loss bugs, ensures compliance, validates security"
+          }
+        ],
+        "summary": "Needs new test file for premium features. Current tests are good quality but don't cover new functionality."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 4,
+    "overallScore": 66,
+    "criticalIssues": 2,
+    "highPriorityTests": 7,
+    "refactoringOpportunities": 4
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Security & Compliance",
+      "description": "URGENT: Remove direct card data handling. Implement PCI-compliant payment gateway (Stripe/PayPal) using tokenization. Never store or log full card numbers or CVV codes.",
+      "files": ["src/premium.ts"]
+    },
+    {
+      "priority": "critical",
+      "category": "Testing",
+      "description": "URGENT: Create comprehensive test suite for premium.ts. Payment processing requires 90%+ test coverage including unit tests, integration tests, edge cases, and error scenarios.",
+      "files": ["src/premium.ts", "src/premium.test.ts"]
+    },
+    {
+      "priority": "high",
+      "category": "Data Integrity",
+      "description": "Implement database transactions for payment processing. Current code can charge customers without granting subscription if upgrade fails.",
+      "files": ["src/premium.ts"]
+    },
+    {
+      "priority": "high",
+      "category": "Security",
+      "description": "Fix card validation to use Luhn algorithm for proper card number validation. Current validation only checks format.",
+      "files": ["src/premium.ts"]
+    },
+    {
+      "priority": "high",
+      "category": "Configuration",
+      "description": "Extract pricing, tax rates, and feature lists into centralized configuration. Hardcoded business logic makes updates risky.",
+      "files": ["src/premium.ts"]
+    },
+    {
+      "priority": "high",
+      "category": "Code Quality",
+      "description": "Complete generateId() function implementation - missing closing brace causes syntax error",
+      "files": ["src/todo.ts"]
+    },
+    {
+      "priority": "medium",
+      "category": "Scalability",
+      "description": "Add caching layer for subscription lookups to reduce database load on feature access checks",
+      "files": ["src/premium.ts"]
+    },
+    {
+      "priority": "medium",
+      "category": "Business Logic",
+      "description": "Implement jurisdiction-based tax calculation service. Hardcoded 8% tax rate is not compliant for international sales.",
+      "files": ["src/premium.ts"]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-02-01T10:30:00Z",
+    "duration": 18750,
+    "agentVersions": {
+      "orchestrator": "1.0.0",
+      "code-quality-analyzer": "1.0.0",
+      "test-coverage-analyzer": "1.0.0",
+      "refactoring-suggester": "1.0.0"
+    }
+  }
+}
