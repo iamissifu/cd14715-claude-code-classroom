@@ -1,6 +1,5 @@
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { refactoringSuggesterPrompt } from '../prompts/index.js';
-import { RefactoringSuggestionJSONSchema } from '../types/analysis-results.js';
 
 /**
  * Refactoring Suggester Agent
@@ -16,17 +15,16 @@ export const refactoringSuggester: AgentDefinition = {
 
   prompt: refactoringSuggesterPrompt,
 
-  output: {
-    type: 'json_schema',
-    json_schema: RefactoringSuggestionJSONSchema as Record<string, unknown>
-  },
+
   
   mcp_servers: {
-    filesystem: { /* ... */ }
+    filesystem: {
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-filesystem', process.cwd()]
+    }
   },
   
   tools: [
-    // 'filesystem',  // Read source files
     'grep',        // Search for refactoring patterns
     'skill'        // Invoke design pattern skills
   ]

@@ -1,6 +1,5 @@
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { testCoverageAnalyzerPrompt } from '../prompts/index.js';
-import { TestCoverageResultJSONSchema } from '../types/analysis-results.js';
 
 /**
  * Test Coverage Analyzer Agent
@@ -15,14 +14,23 @@ export const testCoverageAnalyzer: AgentDefinition = {
   Provides actionable, specific test case suggestions with priority levels.`,
 
   prompt: testCoverageAnalyzerPrompt,
-  output: {
-    type: 'json_schema',
-    json_schema: TestCoverageResultJSONSchema
+  
+ 
+
+  mcp_servers: {
+    filesystem: {
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-filesystem', process.cwd()]
+    },
+    github: {
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-github']
+    }
   },
 
   tools: [
-    'filesystem',  // Read source and test files
     'grep',        // Search for test patterns
-    'mcp'          // Access GitHub MCP for file metadata
+    'mcp',         // Access GitHub MCP for file metadata
+    'skill'        // Invoke Claude Skills for test analysis
   ]
 };

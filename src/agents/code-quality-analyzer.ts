@@ -1,6 +1,5 @@
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { codeQualityAnalyzerPrompt } from '../prompts/index.js';
-import { CodeQualityResultJSONSchema } from '../types/analysis-results.js';
 
 /**
  * Code Quality Analyzer Agent
@@ -16,19 +15,20 @@ export const codeQualityAnalyzer: AgentDefinition = {
   
   prompt: codeQualityAnalyzerPrompt,
 
-  output: {
-    type: 'json_schema',
-    json_schema: CodeQualityResultJSONSchema
-  },
+ 
   
   mcp_servers: {
-    eslint: { /* ... */ },
-    filesystem: { /* ... */ }
+    eslint: {
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-eslint']
+    },
+    filesystem: {
+      command: 'npx',
+      args: ['-y', '@modelcontextprotocol/server-filesystem', process.cwd()]
+    }
   },
 
-  
   tools: [
-    // 'filesystem',  // Read source files
     'grep',        // Search for patterns
     'mcp',         // Access ESLint MCP server
     'skill'        // Invoke Claude Skills
