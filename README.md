@@ -171,9 +171,12 @@ Sample reports are available under [`reports/`](./reports).
 A few decisions worth calling out explicitly, since they were made deliberately rather than defaulted into:
 
 1. **Least-privilege subagents.** Each subagent's tool list is scoped to only what its role requires (e.g. the Test Coverage Analyzer does not need write access or lint execution). This mirrors the principle of minimizing an agent's effective capability surface, independent of whether the model itself is well-behaved.
+
 2. **Schema-first trust boundary.** Subagent output is never consumed as raw text by the orchestrator. It is validated against a Zod schema first; malformed or incomplete output is treated as a failure to be retried or reported, not silently coerced into the final aggregate.
-3. **Failure containment.** A single subagent failure (timeout, malformed output, rate limit) does not crash the orchestration run — it is caught, logged, and reflected in the final report's confidence/coverage rather than propagating an exception up the stack.
+
+3. **Failure containment.** A single subagent failure (timeout, malformed output, rate limit) does not crash the orchestration run; it is caught, logged, and reflected in the final report's confidence/coverage rather than propagating an exception up the stack.
+
 4. **Rate/concurrency discipline.** The token-bucket limiter with `maxConcurrent` exists specifically because multi-agent fan-out multiplies API load; without it, three concurrent subagents can silently violate provider rate limits in ways that are easy to miss in a single-agent design.
 
-These are small-scale instances of larger open questions in agentic AI safety — permission scoping, output verification, and blast-radius containment — that I'm interested in exploring more formally in a research setting.
+These are small-scale instances of larger open questions in agentic AI safety, permission scoping, output verification, and blast-radius containment, that I'm interested in exploring more formally in a research setting.
 
